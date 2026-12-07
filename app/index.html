@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CV</title>
+<style>
+  body { font-family: Arial, sans-serif; background: #eee; margin: 0; }
+  .bar { padding: 10px; text-align: center; }
+  button { padding: 8px 16px; font-size: 14px; cursor: pointer; }
+  #cv { background: #fff; max-width: 800px; margin: 10px auto 30px; padding: 40px 50px; font-size: 13px; line-height: 1.4; }
+  h1 { text-align: center; margin: 0; font-size: 28px; }
+  h1 + p { text-align: center; margin: 2px 0; }
+  h2 { border-bottom: 1px solid #000; font-size: 15px; text-transform: uppercase; margin: 16px 0 6px; }
+  h3 { font-size: 13px; margin: 10px 0 2px; }
+  ul { margin: 2px 0; padding-left: 20px; }
+  .todo { background: #fff3a0; padding: 0 3px; }
+  @media print {
+    body { background: #fff; }
+    .bar { display: none; }
+    #cv { margin: 0; padding: 0; max-width: none; }
+    .todo { background: none; }
+  }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button onclick="window.print()">Download PDF</button>
+  <button onclick="load()">Reload</button>
+</div>
+<div id="cv">Loading...</div>
+<script>
+function esc(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function inline(s) {
+  s = esc(s);
+  s = s.replace(/\[(CONFIRM|ADD)[^\]]*\]/g, m => '<span class="todo">' + m + '</span>');
+  s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2">$1</a>');
+  return s;
+}
+function render(md) {
+  const out = [];
+  let inList = false;
+  for (const line of md.split('\n')) {
+    const isLi = line.startsWith('- ');
+    if (inList && !isLi) { out.push('</ul>'); inList = false; }
+    if (isLi) {
+      if (!inList) { out.push('<ul>'); inList = true; }
+      out.push('<li>' + inline(line.slice(2)) + '</li>');
+    } else if (line.startsWith('### ')) out.push('<h3>' + inline(line.slice(4)) + '</h3>');
+    else if (line.startsWith('## ')) out.push('<h2>' + inline(line.slice(3)) + '</h2>');
+    else if (line.startsWith('# ')) out.push('<h1>' + inline(line.slice(2)) + '</h1>');
+    else if (line.trim()) out.push('<p>' + inline(line) + '</p>');
+  }
+  if (inList) out.push('</ul>');
+  return out.join('\n');
+}
+function load() {
+  const t = Date.now();
+  // contact.json is private (gitignored); fall back to placeholders if missing
+  const contact = fetch('contact.json?t=' + t)
+    .then(r => r.ok ? r.json() : {})
+    .catch(() => ({}));
+  Promise.all([fetch('cv.md?t=' + t).then(r => r.text()), contact])
+    .then(([md, c]) => {
+      md = md.replace(/\{\{(\w+)\}\}/g, (m, k) => c[k] || '[add ' + k + ']');
+      document.getElementById('cv').innerHTML = render(md);
+    });
+}
+load();
+</script>
+</body>
+</html>

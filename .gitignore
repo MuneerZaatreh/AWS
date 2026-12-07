@@ -53,3 +53,6 @@ htmlcov/
 *.egg-info/
 dist/
 build/
+# Private CV contact details
+cv/contact.json
+app/contact.json
